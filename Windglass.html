@@ -13,21 +13,26 @@
 </head>
 <body>
 <header>
+  <div class="menu"><button class="btn mbtn" id="menuBtn" aria-label="Options" aria-expanded="false" aria-controls="menuPop"><svg viewBox="0 0 20 16" width="22" height="18" aria-hidden="true"><path d="M0 1.750h20M0 8h20M0 14.250h20" stroke="currentColor" stroke-width="1.750"/></svg></button>
+    <div class="mpop" id="menuPop" role="group" aria-label="Options" hidden>
+      <h2>Options</h2>
+      <div class="mo"><span id="moView">View</span><div class="seg" role="group" aria-labelledby="moView"><button data-view="big">Big cams</button><button data-view="globe">Globe</button><button data-view="none">No cams</button></div></div>
+      <div class="mo"><span id="moCyc">Cycle spots</span><div class="seg" role="group" aria-labelledby="moCyc"><button data-cyc="0">Off</button><button data-cyc="10">10 s</button><button data-cyc="20">20 s</button><button data-cyc="60">60 s</button></div></div>
+      <div class="mo"><span id="moStart">Open on</span><div class="seg" role="group" aria-labelledby="moStart"><button data-start="last">Last spot</button><button data-start="wind">Windiest</button></div></div>
+      <button class="mi" id="glance">Full screen</button>
+      <button class="mi" id="refresh">Refresh now</button>
+      <button class="mi" id="install" hidden>Add to home screen</button>
+    </div></div>
   <div class="brand"><img src="img/windglass-icon.svg" alt="" width="36" height="36"><span>WINDGLASS</span></div>
-  <button class="btn" id="cycle" aria-pressed="false" title="Rotate through spots (C)">Cycle spots</button>
-  <select class="btn" id="every" aria-label="Cycle speed"><option value="10">every 10 s</option><option value="20" selected>every 20 s</option><option value="60">every 60 s</option></select>
-  <button class="btn" id="camBtn" aria-pressed="true" title="Show or hide the webcam (W)">Webcams</button>
-  <button class="btn" id="glance" title="Full-screen scene (G)">Glance mode</button>
-  <button class="btn" id="refresh" title="Refresh data">Refresh</button>
 </header>
 <main>
   <section class="stage" id="stage">
     <canvas id="sky" aria-hidden="true"></canvas>
     <div class="note" id="note" role="status"></div>
-    <button class="btn exit" id="exit">Exit glance</button>
+    <button class="btn exit" id="exit">Exit full screen</button>
     <div class="hud">
       <div class="top">
-        <div><h1 class="spot" id="sName">Loading wind report…</h1><div class="sub" id="sSub"></div></div>
+        <div class="who"><button class="snav" id="spotPrev" aria-label="Previous spot">‹</button><div><h1 class="spot" id="sName">Loading wind report…</h1><div class="sub" id="sSub"></div></div><button class="snav" id="spotNext" aria-label="Next spot">›</button></div>
         <div class="pill" id="pill"></div>
       </div>
       <div class="mid">

@@ -6,7 +6,9 @@ A dashboard for the foiling spots, modelled on Snowglass. Separate from both Sno
 - **Windglass.html**: the dashboard. Double-click to open in Edge or Chrome.
 - **Windglass-wallpaper.html**: the same scene, full-screen and cycling, for Lively Wallpaper. Add it as the web address `file:///C:/GITLOCAL/Windglass/Windglass-wallpaper.html`. Add `?spot=jericho&cycle=0` to stay on one spot.
 
-Keys: arrows change spot, G glance mode, C cycle (favourites only, if you starred any), W webcams. Click the globe to enlarge the webcam.
+It opens in **Big cams** view. The ☰ menu has the view (Big cams, Globe, No cams), cycling, which spot to open on, full screen, refresh and, where the browser offers it, Add to home screen. Choices are remembered on each device. The wallpaper keeps the globe; add `?view=big` to change it.
+
+Keys: arrows change spot, M menu, W next view, G full screen, C cycle (favourites only, if you starred any). Click the webcam to enlarge it.
 
 ## Spots
 

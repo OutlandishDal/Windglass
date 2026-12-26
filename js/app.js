@@ -3,7 +3,11 @@
 const SPOTS = window.WG_SPOTS, WG = window.WG, $ = s => document.querySelector(s), qs = new URLSearchParams(location.search), WALL = qs.get('wall') === '1';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem('wg.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('wg.' + k, JSON.stringify(v)); } catch (e) {} } };
-const st = { sel: qs.get('spot') || store.get('sel', ''), sort: store.get('sort', 'wind'), favs: store.get('favs', []), cams: qs.get('view') ? qs.get('view') === 'cam' : store.get('cams', true), camI: {}, cycling: false, timer: 0, data: null, wx: null, wxAt: 0 };
+const st = { sel: qs.get('spot') || store.get('sel', ''), sort: store.get('sort', 'wind'), favs: store.get('favs', []), view: '', every: store.get('every', 20), start: store.get('start', 'last'), camI: {}, cycling: false, timer: 0, data: null, wx: null, wxAt: 0 };
+// Views: big (large webcam, the default), globe (the snow globe) and none. The wallpaper keeps the globe unless its address says otherwise.
+const VIEWS = ['big', 'globe', 'none'], qv = qs.get('view') === 'cam' ? 'globe' : qs.get('view');
+st.view = qv ? VIEWS.includes(qv) ? qv : 'none' : WALL ? 'globe' : store.get('view', 'big'); if (!VIEWS.includes(st.view)) st.view = 'big';
+if (st.start === 'wind' && !qs.get('spot')) st.sel = '';
 const now = () => Date.now() / 1000, n0 = v => v == null ? '–' : String(Math.round(v)), ft = m => (m * 3.28084).toFixed(1);
 const spot = () => SPOTS.find(s => s.id === st.sel) || SPOTS[0];
 const wxOf = s => st.wx && st.wx[s.id], cur = s => WG.current(s, st.data, wxOf(s), now());
@@ -76,7 +80,8 @@ function days(s) { const D = WG.days(s, st.data, wxOf(s), now()); const cell = (
   $('#fcMini').innerHTML = D.map(d => cell(d, true)).join(''); const open = $('#fc details') && $('#fc details').open;
   $('#fc').innerHTML = `<div class="fch"><h2>${esc(s.name)}: next 7 days</h2><p>${esc(s.note)} A good window needs daylight, ${s.minKt}–${s.maxKt} kt average, the right direction${s.minTide ? ', enough tide' : ''} and ${WG.RULES.minTemp}°C or warmer.</p></div><div class="fcg">${D.map(d => cell(d)).join('') || 'Forecast unavailable.'}</div>
     <details${open ? ' open' : ''}><summary>Hourly table</summary><div class="tw"><table><thead><tr><th>Time</th><th>Wind</th><th>Gust</th><th>From</th>${s.tide ? '<th>Tide</th>' : ''}<th>Source</th><th>Verdict</th></tr></thead><tbody>${TL.map(h => `<tr><td>${esc(dayName(h.t))} ${WG.hour(h.t)}</td><td>${n0(h.w)} kt</td><td>${h.g == null ? '–' : n0(h.g) + ' kt'}</td><td>${h.d || '–'}</td>${s.tide ? `<td>${h.tide == null ? '–' : h.tide.toFixed(1) + ' m'}</td>` : ''}<td>${h.w == null ? '–' : h.seen ? 'Measured' : 'Forecast'}</td><td>${esc(why(h))}</td></tr>`).join('')}</tbody></table></div></details>`; }
-function render() { const s = spot(), c = cur(s), wx = wxOf(s), t = now(); document.body.classList.toggle('nocam', !st.cams); $('#camBtn').setAttribute('aria-pressed', st.cams); document.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === st.sort));
+function marks() { for (const [k, v] of [['view', st.view], ['cyc', st.cycling ? st.every : 0], ['start', st.start]]) document.querySelectorAll(`#menuPop [data-${k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === String(v))); }
+function render() { const s = spot(), c = cur(s), wx = wxOf(s), t = now(); document.body.classList.toggle('nocam', st.view === 'none'); document.body.classList.toggle('big', st.view === 'big'); document.body.classList.toggle('noimg', !s.cams.length); marks(); document.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === st.sort));
   $('#sName').textContent = s.name; const src = c.live || c.last ? s.station : ''; $('#sSub').innerHTML = `${esc(s.area)} · ${c.live ? `<a href="${esc(s.stationUrl)}" target="_blank" rel="noopener">${esc(s.stationName)}</a>, ${ago(t - c.r.t)}` : c.r ? 'forecast wind' + (s.station ? (src ? ', station reading is old' : ', station is off') : ', no live station') : 'no wind data'}`;
   $('#pill').className = 'pill ' + c.status.key; $('#pill').innerHTML = `<i></i>${esc(c.status.label)}`; $('#note').textContent = warn();
   list(); ring(s, c); stats(s, c); chart(s); days(s); if (hot >= 0) tip(hot);
@@ -90,7 +95,7 @@ const camOf = s => { const n = s.cams.length; return n ? s.cams[(((st.camI[s.id]
 const camUrl = c => c.img + (c.img.includes('?') ? '&' : '?') + 't=' + Math.floor(Date.now() / 6e4);
 function camWhen(c, at) { const D = st.data && st.data.cams && st.data.cams[c.img]; if (c.grab) return D ? D.offline ? 'Stream off: last picture' : 'Saved ' + WG.time(D.fetched) : ''; return 'Loaded ' + WG.time(at); }
 function cam(force) { const s = spot(), c = camOf(s), im = $('#cam'), msg = $('#camMsg'); $('#camPrev').hidden = $('#camNext').hidden = s.cams.length < 2; $('#camOpen').disabled = !c;
-  const key = s.id + (c ? c.img : ''); if (!st.cams || (!force && key === camKey)) return; camKey = key; $('#gName').textContent = c ? c.name : s.short; $('#gTime').textContent = ''; msg.hidden = true;
+  const key = s.id + (c ? c.img : ''); if (st.view === 'none' || (!force && key === camKey)) return; camKey = key; $('#gName').textContent = c ? c.name : s.short; $('#gTime').textContent = ''; msg.hidden = true;
   if (!c) { im.hidden = true; im.removeAttribute('src'); msg.textContent = 'No webcam known for this spot yet'; msg.hidden = false; return; }
   const p = new Image(), done = ok => { if (camKey !== key) return; im.hidden = !ok; msg.hidden = ok; if (ok) { im.src = p.src; im.alt = 'Webcam: ' + c.name; im.style.objectPosition = c.pos || '50% 50%'; im.style.transform = c.zoom ? `translate(${c.shift || '0,0'}) scale(${c.zoom})` : ''; im.style.transformOrigin = c.pos || ''; $('#gTime').textContent = camWhen(c, now()); } else msg.textContent = 'This webcam is not loading right now'; };
   if (!force) im.hidden = true; p.onload = () => done(true); p.onerror = () => done(false); p.src = camUrl(c); }
@@ -102,18 +107,22 @@ const camStep = d => { const s = spot(); if (s.cams.length < 2) return; st.camI[
 // ---------- moving around ----------
 function select(id) { st.sel = id; hot = -1; $('#tip').hidden = true; store.set('sel', id); render(); cam(); }
 function step(d) { const a = shown(), i = a.findIndex(s => s.id === spot().id); select(a[(i + d + a.length) % a.length].id); if (st.cycling) cyc(true); }
-function cyc(on) { st.cycling = on; $('#cycle').setAttribute('aria-pressed', on); clearInterval(st.timer); if (on) st.timer = setInterval(() => { if ($('#bigcam').open || document.hidden) return; const all = SPOTS, f = all.filter(s => st.favs.includes(s.id)), p = f.length ? f : all; select(p[(p.findIndex(s => s.id === spot().id) + 1) % p.length].id); }, $('#every').value * 1000); }
+function cyc(on) { st.cycling = on; marks(); clearInterval(st.timer); if (on) st.timer = setInterval(() => { if ($('#bigcam').open || document.hidden) return; const all = SPOTS, f = all.filter(s => st.favs.includes(s.id)), p = f.length ? f : all; select(p[(p.findIndex(s => s.id === spot().id) + 1) % p.length].id); }, st.every * 1000); }
 let lock = null; async function glance(on) { document.body.classList.toggle('glance', on); WGScene.size(); render();
   try { if (on && !WALL && !document.fullscreenElement) await document.documentElement.requestFullscreen(); if (!on && document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}
   try { if (on && navigator.wakeLock) lock = await navigator.wakeLock.request('screen'); else if (lock) { lock.release(); lock = null; } } catch (e) {} }
-const cams = () => { st.cams = !st.cams; store.set('cams', st.cams); render(); cam(); };
+const view = v => { st.view = v; store.set('view', v); render(); cam(); };
+const menu = on => { $('#menuPop').hidden = !on; $('#menuBtn').setAttribute('aria-expanded', on); };
+document.addEventListener('click', e => { if (!e.target.closest('.menu')) menu(false); });
+let ask = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('#install').hidden = false; }); addEventListener('appinstalled', () => { $('#install').hidden = true; });
 document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.fav) { st.favs = st.favs.includes(d.fav) ? st.favs.filter(x => x !== d.fav) : [...st.favs, d.fav]; store.set('favs', st.favs); list(); } else if (d.id) select(d.id); else if (d.sort) { st.sort = d.sort; store.set('sort', d.sort); render(); }
-  else ({ cycle: () => cyc(!st.cycling), camBtn: cams, glance: () => glance(true), exit: () => glance(false), refresh: () => load(true), camOpen: big, camPrev: () => camStep(-1), camNext: () => camStep(1), bigClose: () => $('#bigcam').close() }[b.id] || (() => {}))(); });
-$('#every').addEventListener('change', () => { if (st.cycling) cyc(true); });
+  else if (d.view) view(d.view); else if (d.cyc) { if (+d.cyc) { st.every = +d.cyc; store.set('every', st.every); } cyc(+d.cyc > 0); } else if (d.start) { st.start = d.start; store.set('start', d.start); marks(); }
+  else ({ menuBtn: () => menu($('#menuPop').hidden), install: () => { menu(false); if (ask) ask.prompt(); ask = null; $('#install').hidden = true; }, spotPrev: () => step(-1), spotNext: () => step(1), glance: () => { menu(false); glance(true); }, exit: () => glance(false), refresh: () => { menu(false); load(true); }, camOpen: big, camPrev: () => camStep(-1), camNext: () => camStep(1), bigClose: () => $('#bigcam').close() }[b.id] || (() => {}))(); });
 document.addEventListener('keydown', e => { if ($('#bigcam').open || e.ctrlKey || e.altKey || e.metaKey || e.target.matches('select,input')) return; const k = e.key.toLowerCase();
+  if (k === 'escape' && !$('#menuPop').hidden) { menu(false); $('#menuBtn').focus(); return; }
   if (e.target.id === 'plot' && (k === 'arrowleft' || k === 'arrowright')) { const a = TL.findIndex(h => h.now); tip(Math.max(0, Math.min(TL.length - 1, hot < 0 ? a : hot + (k === 'arrowright' ? 1 : -1)))); e.preventDefault(); return; }
-  if (k === 'g') glance(!document.body.classList.contains('glance')); else if (k === 'escape' && !WALL) glance(false); else if (k === 'c') cyc(!st.cycling); else if (k === 'w') cams(); else if (k === 'arrowright') step(1); else if (k === 'arrowleft') step(-1); });
+  if (k === 'g') glance(!document.body.classList.contains('glance')); else if (k === 'escape' && !WALL) glance(false); else if (k === 'c') cyc(!st.cycling); else if (k === 'w') view(VIEWS[(VIEWS.indexOf(st.view) + 1) % 3]); else if (k === 'm') menu($('#menuPop').hidden); else if (k === 'arrowright') step(1); else if (k === 'arrowleft') step(-1); });
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !WALL && document.body.classList.contains('glance')) glance(false); });
 $('#plot').addEventListener('pointermove', e => { const i = Math.floor((e.clientX - $('#plot').getBoundingClientRect().left - X0) / BW); tip(i >= 0 && i < TL.length ? i : -1); }); $('#plot').addEventListener('pointerleave', () => tip(-1)); $('#plot').addEventListener('blur', () => tip(-1));
 let rs = 0; addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(render, 120); });
