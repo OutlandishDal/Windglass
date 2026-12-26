@@ -1,0 +1,75 @@
+# Builds the Windglass site with fresh wind, tides, forecast and webcam stills, and publishes it to
+# GitHub Pages about every 15 minutes, the same way Snowglass does. GitHub's own schedule is unreliable,
+# so each run also queues the next one: the "next" job waits 13 minutes, then starts this workflow again.
+# Only one waiting job exists at a time. The schedule below restarts the chain if it ever breaks.
+# This runs beside the laptop's scheduled task; neither needs the other.
+name: Update and publish
+on:
+  schedule:
+    - cron: '3,18,33,48 * * * *'
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the rules
+        run: node tests/test-data.js
+      - name: Bring back the last published data
+        # Boundary Bay only gives its current reading, so its history lives in the published file.
+        # Nothing is there on the very first run. weather-data.js is always fetched new.
+        run: |
+          SITE="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}"
+          mkdir -p cams
+          for f in spot-data.js cams/squamish-spit.jpg cams/squamish-honeyhole.jpg cams/squamish-gondola.jpg; do
+            curl -sfL --max-time 20 "$SITE/$f?$(date +%s)" -o "$f" || { rm -f "$f"; echo "no earlier $f"; }
+          done
+      - name: Fetch wind, tides, webcams and forecast
+        shell: pwsh
+        run: ./Windglass-updater.ps1
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp -r Windglass.html Windglass-wallpaper.html windglass.webmanifest spots.js spot-data.js css js img cams _site/
+          cp Windglass.html _site/index.html
+          [ -f weather-data.js ] && cp weather-data.js _site/ || true
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+  next:
+    needs: deploy
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    concurrency:
+      group: windglass-next
+      cancel-in-progress: true
+    steps:
+      - name: Wait, then start the next update
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sleep 780
+          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/site.yml/dispatches" -d '{"ref":"main"}'

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Windglass wind report</title>
+<link rel="icon" href="img/windglass-icon.svg">
+<link rel="manifest" href="windglass.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/windglass.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="img/windglass-icon.svg" alt="" width="36" height="36"><span>WINDGLASS</span></div>
+  <button class="btn" id="cycle" aria-pressed="false" title="Rotate through spots (C)">Cycle spots</button>
+  <select class="btn" id="every" aria-label="Cycle speed"><option value="10">every 10 s</option><option value="20" selected>every 20 s</option><option value="60">every 60 s</option></select>
+  <button class="btn" id="camBtn" aria-pressed="true" title="Show or hide the webcam (W)">Webcams</button>
+  <button class="btn" id="glance" title="Full-screen scene (G)">Glance mode</button>
+  <button class="btn" id="refresh" title="Refresh data">Refresh</button>
+</header>
+<main>
+  <section class="stage" id="stage">
+    <canvas id="sky" aria-hidden="true"></canvas>
+    <div class="note" id="note" role="status"></div>
+    <button class="btn exit" id="exit">Exit glance</button>
+    <div class="hud">
+      <div class="top">
+        <div><h1 class="spot" id="sName">Loading wind report…</h1><div class="sub" id="sSub"></div></div>
+        <div class="pill" id="pill"></div>
+      </div>
+      <div class="mid">
+        <div class="globe" id="globe"><button class="gl" id="camOpen" aria-label="Enlarge webcam"><img id="cam" alt=""><span class="gmsg" id="camMsg" hidden></span></button><img class="gimg" src="img/globe.png" alt=""><div class="plq"><b id="gName"></b><span id="gTime"></span></div><button class="gnav prev" id="camPrev" aria-label="Previous webcam">◀</button><button class="gnav next" id="camNext" aria-label="Next webcam">▶</button></div>
+        <div class="ring" id="ring"></div>
+        <div class="stats" id="stats"></div>
+      </div>
+      <div class="chart" id="chart"><div class="legend" id="legend"></div><div class="plot" id="plot"></div><div class="tip" id="tip" hidden></div></div>
+      <div class="fcm" id="fcMini"></div>
+    </div>
+  </section>
+  <aside>
+    <div class="ah"><h2>Spots</h2><div class="seg" role="group" aria-label="Sort"><button data-sort="wind" aria-pressed="true">Windiest</button><button data-sort="az" aria-pressed="false">A–Z</button></div></div>
+    <div class="list" id="list"></div>
+    <div class="foot" id="foot"></div>
+  </aside>
+</main>
+<section id="fc"></section>
+<dialog class="bigcam" id="bigcam" aria-labelledby="bigName"><figure><div class="bigbox" id="bigBox"></div><figcaption><b id="bigName"></b><span id="bigTime"></span><a class="btn" id="bigPage" target="_blank" rel="noopener">Webcam page</a><button class="btn" id="bigClose">Close</button></figcaption></figure></dialog>
+<script src="spots.js"></script>
+<script src="js/data.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

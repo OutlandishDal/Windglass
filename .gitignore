@@ -1,0 +1,5 @@
+# written by Windglass-updater.ps1
+spot-data.js
+weather-data.js
+*.tmp
+cams/*.jpg
